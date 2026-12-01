@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#080d1b">
+<meta name="description" content="Observatório pessoal: céu, clima e telescópio 70/400.">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="View Sky Tonight and Weather">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>View Sky Tonight and Weather</title>
+<style>
+:root{--bg:#080d1b;--panel:#111a2e;--panel2:#0c1426;--line:#243553;--text:#eaf1ff;--muted:#9aaccb;--blue:#72b7ff;--cyan:#69e0df;--green:#62d6a0;--amber:#ffc66d;--red:#ff8585}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#152746 0,#080d1b 55%);color:var(--text);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif;padding:18px;max-width:1000px;margin:auto}
+header{text-align:center;padding:18px 8px 22px}h1{font-size:clamp(1.35rem,5vw,2.25rem);letter-spacing:.045em;margin:0;color:var(--blue)}.brand{display:flex;align-items:center;justify-content:center;gap:12px}.brand img{width:68px;height:68px;object-fit:cover;border-radius:50%;border:1px solid #477cae;box-shadow:0 0 22px #398ed455}.sub{color:var(--muted);margin:5px 0 0}
+h2{font-size:1.08rem;color:var(--cyan);margin:0 0 13px}.card{background:linear-gradient(145deg,#141f36,#0e172a);border:1px solid var(--line);border-radius:17px;padding:17px;margin:0 0 15px;box-shadow:0 10px 28px #0003}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}.row{display:flex;gap:9px;align-items:center}.row>*{flex:1;min-width:0}
+label{display:block;color:var(--muted);font-size:.86rem;margin:8px 0 4px}input,select,button{font:inherit;border-radius:10px;padding:11px;border:1px solid var(--line);background:var(--panel2);color:var(--text);width:100%}
+button{background:#2869a9;color:white;font-weight:650;border:0;cursor:pointer;margin-top:8px}button.secondary{background:#233653}button:active{filter:brightness(1.2)}
+small,.muted{color:var(--muted)}.status{font-size:.9rem;color:var(--muted);margin-top:8px}.metric{background:var(--panel2);border:1px solid #1e2e4a;border-radius:12px;padding:12px}.metric strong{font-size:1.35rem;display:block;color:var(--blue)}.metric span{font-size:.82rem;color:var(--muted)}
+.item{display:flex;justify-content:space-between;gap:12px;padding:9px 10px;margin:6px 0;background:var(--panel2);border:1px solid #1b2a44;border-radius:10px}.item span:last-child{text-align:right;color:var(--cyan)}
+.pill{display:inline-block;border-radius:20px;padding:2px 9px;background:#1c3554;color:#b8dcff;font-size:.78rem}
+.result{background:var(--panel2);border-radius:12px;padding:13px;margin-top:10px;border:1px solid #1e2e4a}
+.good{color:var(--green)!important}.warn{color:var(--amber)!important}.bad{color:var(--red)!important}
+hr{border:0;border-top:1px solid var(--line);margin:13px 0}
+footer{text-align:center;color:var(--muted);font-size:.78rem;padding:10px}
+@media(max-width:520px){body{padding:10px}.card{padding:14px}.row{gap:6px}}
+@media(max-width:420px){.brand{flex-direction:column;gap:8px}.brand img{width:60px;height:60px}h1{font-size:1.28rem;letter-spacing:.035em}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><img src="icon-192.png" alt="Saturno fotografado pelo telescópio"><h1>VIEW SKY TONIGHT AND WEATHER</h1></div>
+  <p class="sub">Seu observatório pessoal • Céu, clima e telescópio 70/400</p>
+</header>
+
+<section class="card">
+<h2>📍 Localização e horário</h2>
+<div class="row">
+  <div><label for="lat">Latitude</label><input id="lat" type="number" step="0.0001" value="-22.7590"></div>
+  <div><label for="lon">Longitude</label><input id="lon" type="number" step="0.0001" value="-43.4510"></div>
+</div>
+<div class="row">
+  <button id="geo">Usar localização do aparelho</button>
+  <button id="refresh" class="secondary">Atualizar céu e clima</button>
+</div>
+<div id="locStatus" class="status">Local inicial: Nova Iguaçu – RJ. Você pode editar as coordenadas.</div>
+<div class="grid" style="margin-top:12px">
+  <div><label for="dateTime">Data e hora para o mapa do céu (horário do aparelho)</label><input id="dateTime" type="datetime-local"></div>
+</div>
+</section>
+
+<section class="card">
+<h2>☁️ Condições para observação</h2>
+<div id="weather" class="status">Carregando previsão…</div>
+<div id="hourly"></div>
+<div id="weatherScore" class="result">Calculando condições…</div>
+<small>A previsão noturna considera nebulosidade, precipitação, vento/rajadas, umidade, ponto de orvalho e visibilidade. O índice é heurístico, não uma previsão científica de seeing ou qualidade total do céu.</small>
+<small>Dados meteorológicos por <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> (CC BY 4.0; o indicador é um cálculo derivado deste aplicativo). <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">Licença dos dados</a>.</small>
+</section>
+
+<section class="card">
+<h2>🌌 Céu no horário selecionado</h2>
+<div id="sky" class="status">Carregando posições…</div>
+<div id="moon" class="result"></div>
+<small>Altura acima do horizonte: 0° é o horizonte e 90° é o zênite. Objetos muito baixos sofrem mais com a atmosfera e obstáculos.</small>
+<div class="result" style="border-color:#9b5c37"><b style="color:var(--amber)">SEGURANÇA SOLAR:</b> nunca aponte o telescópio ou procure o Sol pela ocular sem filtro solar próprio, certificado e instalado na abertura frontal. Óculos escuros e filtros de ocular não protegem os olhos.</div>
+</section>
+
+<section class="card">
+<h2>🔭 Configuração do telescópio</h2>
+<div class="grid">
+<div><label for="aperture">Abertura (mm)</label><input id="aperture" type="number" min="20" max="500" value="70"></div>
+<div><label for="focal">Distância focal (mm)</label><input id="focal" type="number" min="100" max="5000" value="400"></div>
+<div><label for="eyepieces">Oculares (mm, separadas por vírgula)</label><input id="eyepieces" value="20, 4"></div>
+<div><label for="bortle">Escala Bortle estimada</label><select id="bortle"><option value="1">1 – Céu excepcionalmente escuro</option><option value="2">2 – Céu realmente escuro</option><option value="3">3 – Céu rural</option><option value="4">4 – Transição rural/suburbana</option><option value="5" selected>5 – Suburbano</option><option value="6">6 – Suburbano brilhante</option><option value="7">7 – Transição urbano</option><option value="8">8 – Urbano</option><option value="9">9 – Centro urbano</option></select></div>
+</div>
+<button id="calc">Calcular desempenho óptico</button>
+<div id="optics" class="result"></div>
+</section>
+
+
+<section class="card" id="cameraCard">
+<h2>📷 Câmera astronômica</h2>
+<p class="muted">Use a câmera do celular para fotografar o céu. Os controles manuais aparecem somente quando o Android e o navegador disponibilizam suporte.</p>
+<div class="grid">
+  <div>
+    <label for="cameraFacing">Câmera</label>
+    <select id="cameraFacing"><option value="environment">Traseira</option><option value="user">Frontal</option></select>
+  </div>
+  <div>
+    <label for="exposure">Tempo de exposição</label>
+    <select id="exposure">
+      <option value="auto">Automático</option>
+      <option value="0.001">1/1000 s</option>
+      <option value="0.004">1/250 s</option>
+      <option value="0.01">1/100 s</option>
+      <option value="0.033">1/30 s</option>
+      <option value="0.1">1/10 s</option>
+      <option value="0.25">1/4 s</option>
+      <option value="0.5">1/2 s</option>
+      <option value="1">1 s</option>
+      <option value="2">2 s</option>
+      <option value="4">4 s</option>
+      <option value="8">8 s</option>
+      <option value="15">15 s</option>
+      <option value="30">30 s</option>
+    </select>
+  </div>
+  <div>
+    <label for="iso">ISO</label>
+    <select id="iso">
+      <option value="auto">Automático</option>
+      <option value="100">100</option><option value="200">200</option>
+      <option value="400">400</option><option value="800">800</option>
+      <option value="1600">1600</option><option value="3200">3200</option>
+    </select>
+  </div>
+</div>
+<div class="row">
+  <button id="startCamera">Abrir câmera</button>
+  <button id="stopCamera" class="secondary" disabled>Fechar câmera</button>
+</div>
+<video id="cameraPreview" autoplay playsinline muted style="display:none;width:100%;max-height:420px;object-fit:contain;background:#000;border-radius:12px;margin-top:12px"></video>
+<div class="row">
+  <button id="takePhoto" disabled>Fotografar</button>
+  <button id="downloadPhoto" class="secondary" disabled>Salvar foto</button>
+</div>
+<div id="cameraStatus" class="result" aria-live="polite">Câmera desligada.</div>
+<canvas id="photoCanvas" style="display:none"></canvas>
+<small>Limitação importante: o navegador pode não permitir exposições longas. Os valores do seletor são pedidos ao hardware, não garantias. Se o aparelho não aceitar, a captura será feita no modo automático ou o app informará a limitação. Para astrofotografia, o suporte a exposição manual depende do sensor, Android e navegador.</small>
+</section>
+
+<section class="card">
+<h2>🎯 Alvos para o seu 70/400</h2>
+<div id="targets"></div>
+<small>O resultado real depende de céu, altura do objeto, adaptação visual, qualidade óptica e estabilidade da montagem. A classificação não garante que um alvo estará visível neste momento.</small>
+</section>
+
+<footer>View Sky Tonight and Weather · Revisão técnica completa 30/11/2026 · build 5<br>Clima: <a href="https://open-meteo.com/en/docs" target="_blank" rel="noopener">Open-Meteo</a> · Posições astronômicas: <a href="https://github.com/cosinekitty/astronomy" target="_blank" rel="noopener">Astronomy Engine 2.1.19</a></footer>
+<script src="https://cdn.jsdelivr.net/npm/astronomy-engine@2.1.19/astronomy.browser.min.js" crossorigin="anonymous"></script>
+<script>
+const $=id=>document.getElementById(id);
+const bodies=[["Sol","Sun"],["Lua","Moon"],["Mercúrio","Mercury"],["Vênus","Venus"],["Marte","Mars"],["Júpiter","Jupiter"],["Saturno","Saturn"],["Urano","Uranus"],["Netuno","Neptune"]];
+const directions=["N","NE","L","SE","S","SO","O","NO"];
+function direction(az){return directions[Math.round(az/45)%8]}
+function selectedDate(){const v=$("dateTime").value;if(!v)return new Date();const d=new Date(v);return Number.isNaN(d.getTime())?new Date():d}
+function setNow(){const d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());$("dateTime").value=d.toISOString().slice(0,16)}
+function safeNum(id,min,max){const raw=String($(id).value??"").trim();if(raw==="")return null;const n=Number(raw);return Number.isFinite(n)&&n>=min&&n<=max?n:null}
+function phaseName(angle){if(angle<22.5||angle>=337.5)return"Nova";if(angle<67.5)return"Crescente fina";if(angle<112.5)return"Quarto crescente";if(angle<157.5)return"Crescente gibosa";if(angle<202.5)return"Cheia";if(angle<247.5)return"Minguante gibosa";if(angle<292.5)return"Quarto minguante";return"Minguante fina"}
+function sky(){
+ if(!window.Astronomy){$("sky").textContent="Não foi possível carregar a biblioteca de astronomia. Verifique a conexão.";return}
+ const lat=safeNum("lat",-90,90),lon=safeNum("lon",-180,180),date=selectedDate();
+ if(lat===null||lon===null){$("sky").textContent="Coordenadas inválidas.";return}
+ const obs=new Astronomy.Observer(lat,lon,0),rows=[];
+ for(const [name,body] of bodies){
+  try{
+   const eq=Astronomy.Equator(body,date,obs,true,true);
+   const hor=Astronomy.Horizon(date,obs,eq.ra,eq.dec,"normal");
+   const alt=hor.altitude,az=hor.azimuth;
+   let mag="";
+   if(body==="Uranus"||body==="Neptune"){try{const apparent=Astronomy.Illumination(body,date).mag;if(Number.isFinite(apparent))mag=`mag. ${apparent.toFixed(1).replace(".",",")}`;}catch(e){mag=body==="Uranus"?"mag. ~5,7":"mag. ~7,8"}}
+   const state=alt>15?"Boa altura":alt>0?"Baixo no horizonte":"Abaixo do horizonte";
+   rows.push({name,body,alt,az,mag,state});
+  }catch(e){}
+ }
+ rows.sort((a,b)=>b.alt-a.alt);
+ $("sky").innerHTML=rows.map(o=>`<div class="item"><span><b>${o.name}</b> <small>${o.mag}</small></span><span class="${o.alt>15?'good':o.alt>0?'warn':'muted'}">${o.alt.toFixed(1)}° ${direction(o.az)} · ${o.state}</span></div>`).join("")||"Sem dados para este horário.";
+ try{
+  const angle=Astronomy.MoonPhase(date),illum=Astronomy.Illumination("Moon",date).phase_fraction*100;
+  $("moon").innerHTML=`<b>Lua:</b> ${phaseName(angle)} · ${illum.toFixed(0)}% iluminada · ângulo de fase ${angle.toFixed(0)}°`;
+ }catch(e){$("moon").textContent="Fase lunar indisponível."}
+}
+async function weather(){
+ const lat=safeNum("lat",-90,90),lon=safeNum("lon",-180,180);
+ if(lat===null||lon===null){$("weather").textContent="Coordenadas inválidas.";$("hourly").innerHTML="";$("weatherScore").textContent="Previsão indisponível.";return}
+ $("weather").textContent="Buscando previsão meteorológica…";
+ try{
+  const params=new URLSearchParams({
+   latitude:String(lat),longitude:String(lon),
+   current:"temperature_2m,relative_humidity_2m,weather_code,cloud_cover,wind_speed_10m,wind_gusts_10m,precipitation",
+   hourly:"temperature_2m,precipitation_probability,cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high,wind_speed_10m,wind_gusts_10m,relative_humidity_2m,dew_point_2m,visibility,weather_code,is_day",
+   daily:"sunrise,sunset",timezone:"auto",forecast_days:"3"
+  });
+  const r=await fetch(`https://api.open-meteo.com/v1/forecast?${params.toString()}`);
+  if(!r.ok)throw Error(`A API respondeu ${r.status}`);
+  const d=await r.json();
+  if(d.error)throw Error(d.reason||"Erro retornado pela API");
+  if(!d.current||!d.hourly||!d.daily||!Array.isArray(d.hourly.time))throw Error("Resposta meteorológica incompleta");
+  const c=d.current;
+  const hourly=d.hourly;
+  const codes={0:"Céu limpo",1:"Predominantemente limpo",2:"Parcialmente nublado",3:"Nublado",45:"Nevoeiro",48:"Nevoeiro com depósito de geada",51:"Garoa fraca",53:"Garoa moderada",55:"Garoa intensa",56:"Garoa congelante fraca",57:"Garoa congelante intensa",61:"Chuva fraca",63:"Chuva moderada",65:"Chuva forte",66:"Chuva congelante fraca",67:"Chuva congelante forte",71:"Neve fraca",73:"Neve moderada",75:"Neve forte",77:"Grãos de neve",80:"Pancadas fracas",81:"Pancadas moderadas",82:"Pancadas fortes",85:"Pancadas de neve fracas",86:"Pancadas de neve fortes",95:"Trovoada",96:"Trovoada com granizo fraco",99:"Trovoada com granizo forte"};
+  const km=v=>Number.isFinite(v)?(v/1000).toFixed(1)+" km":"—";
+  const val=(v,unit="")=>Number.isFinite(v)?`${v}${unit}`:"—";
+  const sunrise=d.daily.sunrise?.[0]?.slice(11,16)||"—",sunset=d.daily.sunset?.[0]?.slice(11,16)||"—";
+  // dew_point_2m and visibility are hourly variables in the Forecast API, not current variables.
+  const currentTimeMs=Date.parse(c.time);
+  let nearestHourIndex=-1,nearestHourDelta=Infinity;
+  hourly.time.forEach((t,i)=>{const delta=Math.abs(Date.parse(t)-currentTimeMs);if(Number.isFinite(delta)&&delta<nearestHourDelta){nearestHourDelta=delta;nearestHourIndex=i;}});
+  const dewNow=nearestHourIndex>=0?hourly.dew_point_2m?.[nearestHourIndex]:undefined;
+  const visibilityNow=nearestHourIndex>=0?hourly.visibility?.[nearestHourIndex]:undefined;
+  const nearestHourLabel=nearestHourIndex>=0?hourly.time[nearestHourIndex].slice(11,16):"horário indisponível";
+  $("weather").innerHTML=`<div class="grid"><div class="metric"><strong>${val(c.temperature_2m,"°C")}</strong><span>Temperatura atual</span></div><div class="metric"><strong>${val(c.cloud_cover,"%")}</strong><span>Nuvens totais</span></div><div class="metric"><strong>${val(c.wind_speed_10m," km/h")}</strong><span>Vento</span></div><div class="metric"><strong>${val(c.relative_humidity_2m,"%")}</strong><span>Umidade</span></div><div class="metric"><strong>${km(visibilityNow)}</strong><span>Visibilidade prevista (${nearestHourLabel})</span></div><div class="metric"><strong>${val(dewNow,"°C")}</strong><span>Ponto de orvalho previsto (${nearestHourLabel})</span></div></div><p>${codes[c.weather_code]||"Condição meteorológica variável"} · Precipitação atual: ${val(c.precipitation," mm")} · Rajadas: ${val(c.wind_gusts_10m," km/h")}</p><p>Nascer do sol: ${sunrise} · Pôr do sol: ${sunset} · Horário local: ${d.timezone||"não informado"} · Atualização: ${c.time||"não informada"}</p>`;
+
+  // Compare local ISO wall-clock strings from the same Open-Meteo response.
+  // Start at the first upcoming night and stop at the next sunrise/daylight block.
+  const currentLocal=c.time;
+  const futureHours=hourly.time.map((t,i)=>({
+    t, isDay:hourly.is_day?.[i], temperature:hourly.temperature_2m?.[i], cloud:hourly.cloud_cover?.[i],
+    low:hourly.cloud_cover_low?.[i],mid:hourly.cloud_cover_mid?.[i],high:hourly.cloud_cover_high?.[i],
+    rain:hourly.precipitation_probability?.[i],wind:hourly.wind_speed_10m?.[i],
+    gust:hourly.wind_gusts_10m?.[i],humidity:hourly.relative_humidity_2m?.[i],
+    dew:hourly.dew_point_2m?.[i],visibility:hourly.visibility?.[i],weatherCode:hourly.weather_code?.[i]
+  })).filter(x=>x.t>=currentLocal);
+  const firstNightIndex=futureHours.findIndex(x=>x.isDay===0);
+  const night=[];
+  if(firstNightIndex>=0){
+    for(let i=firstNightIndex;i<futureHours.length;i++){
+      const hour=futureHours[i];
+      if(hour.isDay!==0)break; // do not blend tonight with the following night
+      night.push(hour);
+      if(night.length>=14)break;
+    }
+  }
+
+  const label=night.length?"Próximas horas da primeira noite prevista (horário local)":"Previsão noturna não disponível no retorno da API";
+  $("hourly").innerHTML=`<b>${label}</b>`+(night.length?night.map(x=>{
+   const spread=Number.isFinite(x.dew)&&Number.isFinite(x.temperature)?(x.temperature-x.dew).toFixed(1):null;
+   const clouds=Number.isFinite(x.low)&&Number.isFinite(x.mid)&&Number.isFinite(x.high)?` · baixa/média/alta ${x.low}/${x.mid}/${x.high}%`:"";
+   return `<div class="item"><span>${x.t.slice(11,16)}</span><span>${x.cloud}% nuvens${clouds} · chuva ${val(x.rain,"%") } · vento ${x.wind} km/h · rajada ${val(x.gust," km/h")} · UR ${val(x.humidity,"%") } · Δ orvalho ${spread===null?"—":spread+"°C"} · vis. ${km(x.visibility)} · ${codes[x.weatherCode]||"condição sem código"}</span></div>`;
+  }).join(""):`<p class='muted'>Não foi possível identificar horas noturnas futuras. Atualize a previsão mais tarde ou confira as coordenadas.</p>`);
+
+  if(!night.length){$("weatherScore").textContent="Índice noturno indisponível: faltam horas noturnas no retorno meteorológico.";return}
+  const avg=a=>{const valid=a.filter(Number.isFinite);return valid.length?valid.reduce((sum,v)=>sum+v,0)/valid.length:null};
+  const cloud=avg(night.map(x=>x.cloud));
+  const rain=avg(night.map(x=>x.rain));
+  const wind=avg(night.map(x=>x.wind));
+  const gust=avg(night.map(x=>x.gust));
+  const visibility=avg(night.map(x=>x.visibility));
+  const dewSpread=avg(night.map(x=>Number.isFinite(x.dew)&&Number.isFinite(x.temperature)?(x.temperature-x.dew):null));
+  if(cloud===null||wind===null){$("weatherScore").textContent="Índice indisponível: a previsão não retornou nuvens ou vento suficientes.";return}
+  // This is an explicitly heuristic planning aid, not a validated astronomical seeing forecast.
+  const rainPenalty=rain===null?0:rain*.18;
+  const gustPenalty=gust===null?0:Math.max(0,gust-18)*.45;
+  const visibilityPenalty=visibility===null?0:Math.max(0,10000-visibility)/1000*.8;
+  const dewRiskPenalty=dewSpread===null?0:Math.max(0,3-dewSpread)*2.5;
+  const stormHours=night.filter(x=>[95,96,99].includes(x.weatherCode)).length;
+  const stormPenalty=Math.min(35,stormHours*12);
+  let score=Math.round(100-cloud*.62-rainPenalty-Math.max(0,wind-8)*1.0-gustPenalty-visibilityPenalty-dewRiskPenalty-stormPenalty);
+  score=Math.max(0,Math.min(100,score));
+  const cls=score>=70?"good":score>=40?"warn":"bad";
+  const desc=score>=70?"Condições meteorológicas promissoras":score>=40?"Condições intermediárias":"Condições meteorológicas desfavoráveis";
+  $("weatherScore").innerHTML=`<div style="text-align:center"><strong class="${cls}" style="font-size:2rem">${score}/100</strong><br><b>${desc}</b><p class="muted">Estimativa das próximas ${night.length} horas noturnas: nuvens ${cloud.toFixed(0)}% · chuva ${rain===null?"sem dado":rain.toFixed(0)+"%"} · vento ${wind.toFixed(0)} km/h · rajadas ${gust===null?"sem dado":gust.toFixed(0)+" km/h"} · visibilidade ${visibility===null?"sem dado":(visibility/1000).toFixed(1)+" km"}.</p><p class="muted">Este índice é uma heurística meteorológica do app, não uma nota científica do céu. Não mede seeing em altitude nem transparência astronômica e não considera fase da Lua, poluição luminosa ou obstáculos locais.</p></div>`;
+ }catch(e){$("weather").textContent="Não foi possível obter a previsão. Confira a internet e as coordenadas e tente novamente.";$("hourly").innerHTML="";$("weatherScore").textContent="Indicador indisponível.";console.warn("Open-Meteo:",e)}
+}
+function optics(){
+ const D=safeNum("aperture",20,500),F=safeNum("focal",100,5000);
+ if(!D||!F){$("optics").textContent="Informe abertura e distância focal válidas.";return}
+ const eps=$("eyepieces").value.split(",").map(x=>Number(x.trim().replace(",","."))).filter(x=>Number.isFinite(x)&&x>0);
+ const rows=eps.map(ep=>{const mag=F/ep,pupil=D/mag;return `<div class="item"><span>Ocular ${ep} mm</span><span>${mag.toFixed(1)}× · pupila ${pupil.toFixed(2)} mm</span></div>`}).join("");
+ const f=F/D,limit=2+5*Math.log10(D),dawes=116/D,rayleigh=138/D,max=2*D;
+ $("optics").innerHTML=`<div class="grid"><div class="metric"><strong>f/${f.toFixed(1)}</strong><span>Razão focal</span></div><div class="metric"><strong>${limit.toFixed(1)}</strong><span>Magnitude estelar limite teórica*</span></div><div class="metric"><strong>${dawes.toFixed(2)}″</strong><span>Limite de Dawes</span></div><div class="metric"><strong>${rayleigh.toFixed(2)}″</strong><span>Critério de Rayleigh</span></div><div class="metric"><strong>${max}×</strong><span>Referência aproximada (2× abertura)</span></div></div><hr><b>Aumentos por ocular</b>${rows||"<p class='muted'>Informe ao menos uma ocular válida.</p>"}<small>*Magnitude limite aproximada em condições ideais; na prática, poluição luminosa, transparência, visão e qualidade óptica alteram o resultado. O aumento máximo não significa imagem útil em qualquer noite.</small>`;
+}
+function targetList(){
+ const b=Number($("bortle").value);
+ const m42Rating=b<=3?"Muito bom":b<=5?"Bom":b===6?"Moderado":b<=8?"Limitado":"Difícil";
+ const targets=[
+ ["Lua","Excelente","Crateras e relevo; filtros podem ajudar no conforto visual."],
+ ["Júpiter","Bom","Disco e, em boas condições, faixas e luas galileanas."],
+ ["Saturno","Bom","Anéis visíveis; detalhes finos dependem bastante da atmosfera."],
+ ["Vênus","Bom","Fases bem perceptíveis; não espere detalhes de superfície."],
+ ["Marte","Limitado a bom","Disco pequeno; detalhes dependem da oposição e do seeing."],
+ ["Mercúrio","Desafiador","Observe ao amanhecer ou entardecer, com o Sol abaixo do horizonte; nunca varra a região próxima ao Sol."],
+ ["Urano","Desafiador","Ponto/disquinho minúsculo; magnitude próxima de 5,7, exige céu escuro e boa localização."],
+ ["Netuno","Muito desafiador","Muito pequeno e fraco; localização precisa e céu escuro ajudam."],
+ ["Plêiades (M45)","Muito bom","Aglomerado aberto; ocular de menor aumento e campo amplo."],
+ ["Nebulosa de Órion (M42)",m42Rating,"Nebulosidade visível como mancha; filtros e céu escuro podem ajudar."],
+ ["Galáxias","Limitado","A maioria será muito tênue em 70 mm; procure alvos brilhantes sob céu escuro."]
+ ];
+ $("targets").innerHTML=targets.map(t=>`<div class="item"><span><b>${t[0]}</b><br><small>${t[2]}</small></span><span class="pill">${t[1]}</span></div>`).join("");
+}
+function updateAll(){sky();weather();optics();targetList()}
+$("geo").onclick=()=>{if(!navigator.geolocation){$("locStatus").textContent="Geolocalização não disponível neste navegador.";return}$("locStatus").textContent="Solicitando permissão de localização…";navigator.geolocation.getCurrentPosition(p=>{$("lat").value=p.coords.latitude.toFixed(4);$("lon").value=p.coords.longitude.toFixed(4);$("locStatus").textContent="Coordenadas do aparelho atualizadas.";updateAll()},()=>{$("locStatus").textContent="Permissão negada ou localização indisponível. Você pode inserir as coordenadas manualmente."},{enableHighAccuracy:true,timeout:12000})};
+$("refresh").onclick=updateAll;$("calc").onclick=optics;$("bortle").onchange=targetList;
+$("dateTime").onchange=sky;
+
+let cameraStream=null,cameraTrack=null,lastPhotoUrl=null,imageCapture=null,cameraCaps=null;
+function cameraStatus(msg){$("cameraStatus").textContent=msg}
+const EXPOSURE_UNITS_PER_SECOND=10000; // W3C Image Capture: exposureTime uses 100 microsecond units.
+function getRangeLabel(range,unit){
+ if(!range||!Number.isFinite(range.min)||!Number.isFinite(range.max))return "não informado pelo aparelho";
+ if(unit==="s")return `${(range.min/EXPOSURE_UNITS_PER_SECOND).toFixed(4)}–${(range.max/EXPOSURE_UNITS_PER_SECOND).toFixed(4)} s`;
+ return `${range.min}–${range.max} ${unit}`;
+}
+function setSelectRange(selectId,range,available,unit){
+ const select=$(selectId);
+ [...select.options].forEach(option=>{
+  if(option.value==="auto"){option.disabled=false;return}
+  const value=Number(option.value)*(unit==="s"?EXPOSURE_UNITS_PER_SECOND:1);
+  let disabled=!available||!range||!Number.isFinite(range.min)||!Number.isFinite(range.max)||value<range.min||value>range.max;
+  if(!disabled&&Number(range.step)>0){const steps=(value-range.min)/range.step;disabled=Math.abs(steps-Math.round(steps))>1e-5;}
+  option.disabled=disabled;
+ });
+ if(select.selectedOptions[0]?.disabled)select.value="auto";
+}
+async function inspectCameraCapabilities(){
+ cameraCaps=null;
+ try{if(cameraTrack&&typeof cameraTrack.getCapabilities==="function")cameraCaps=cameraTrack.getCapabilities()}catch(e){console.warn("Camera capabilities:",e)}
+ const modes=cameraCaps?.exposureMode||[];
+ const manual=Array.isArray(modes)&&modes.includes("manual");
+ const autoExposure=Array.isArray(modes)&&modes.includes("continuous");
+ setSelectRange("exposure",cameraCaps?.exposureTime,manual,"s");
+ setSelectRange("iso",cameraCaps?.iso,manual||autoExposure,"ISO");
+ const expText=manual?getRangeLabel(cameraCaps.exposureTime,"s"):"manual não oferecido";
+ const isoText=(manual||autoExposure)?getRangeLabel(cameraCaps.iso,"ISO"):"manual não oferecido";
+ return `Exposição: ${expText}. ISO: ${isoText}. Valores de exposição convertidos conforme a especificação.`;
+}
+async function applyCameraSettings(){
+ if(!cameraTrack||cameraTrack.readyState!=="live")throw Error("A câmera não está ativa.");
+ if(typeof cameraTrack.getCapabilities!=="function"||typeof cameraTrack.applyConstraints!=="function")throw Error("Este navegador não expõe controles manuais da câmera.");
+ const caps=cameraTrack.getCapabilities();
+ const modes=caps.exposureMode||[];
+ const exp=$("exposure").value,iso=$("iso").value;
+ const setting={},requested=[];
+ if(exp==="auto"){
+  if(iso==="auto"){
+   const automaticMode=modes.includes("continuous")?"continuous":modes.includes("single-shot")?"single-shot":null;
+   if(automaticMode)setting.exposureMode={exact:automaticMode};
+  }else{
+   if(!modes.includes("continuous"))throw Error("Este aparelho não permite fixar ISO mantendo a exposição automática.");
+   setting.exposureMode={exact:"continuous"};
+  }
+ }else{
+  if(!modes.includes("manual"))throw Error("O sensor/navegador não oferece exposição manual.");
+  setting.exposureMode={exact:"manual"};
+  const seconds=Number(exp),v=seconds*EXPOSURE_UNITS_PER_SECOND,range=caps.exposureTime;
+  if(!Number.isFinite(seconds)||!range||v<range.min||v>range.max)throw Error(`O sensor não aceita ${seconds}s. Faixa detectada: ${getRangeLabel(range,"s")}.`);
+  setting.exposureTime={exact:v};requested.push(["exposureTime",v,range,"s"]);
+ }
+ if(iso!=="auto"){
+  const v=Number(iso),range=caps.iso;
+  if(!range||v<range.min||v>range.max)throw Error(`O sensor não aceita ISO ${v}. Faixa detectada: ${getRangeLabel(range,"ISO")}.`);
+  setting.iso={exact:v};requested.push(["iso",v,range,"ISO"]);
+ }
+ if(Object.keys(setting).length===0){return "Exposição e ISO em modo automático. O aparelho não expõe controles manuais adicionais.";}
+ await cameraTrack.applyConstraints({advanced:[setting]});
+ const actual=cameraTrack.getSettings();
+ const confirmations=[];
+ for(const [key,wanted,range,unit] of requested){
+  const got=actual[key];
+  if(!Number.isFinite(got))throw Error(`O navegador não informou o valor real de ${key==="iso"?"ISO":"exposição"}; não é possível confirmar o ajuste.`);
+  const tolerance=Math.max(Number(range.step||0)/2,wanted*0.03,unit==="s"?1:1);
+  if(Math.abs(got-wanted)>tolerance){const gotLabel=unit==="s"?`${(got/EXPOSURE_UNITS_PER_SECOND).toFixed(4)} s`:`ISO ${Math.round(got)}`;const wantedLabel=unit==="s"?`${(wanted/EXPOSURE_UNITS_PER_SECOND).toFixed(4)} s`:`ISO ${wanted}`;throw Error(`Valor pedido ${wantedLabel}, mas o aparelho informou ${gotLabel}.`);}
+  confirmations.push(unit==="ISO"?`ISO ${Math.round(got)}`:`exposição ${(got/EXPOSURE_UNITS_PER_SECOND).toFixed(4)} s`);
+ }
+ const mode=actual.exposureMode||"configuração solicitada";
+ return confirmations.length?`A câmera informou: ${confirmations.join(" · ")}. Modo: ${mode}.`:`Modo automático solicitado (${mode}); sem ajuste manual selecionado.`;
+}
+async function startCamera(){
+ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){cameraStatus("A câmera exige navegador compatível e endereço HTTPS. Abra o app no Chrome.");return}
+ try{
+  stopCamera();
+  cameraStream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:$("cameraFacing").value},width:{ideal:1920},height:{ideal:1080}}});
+  $("cameraPreview").srcObject=cameraStream;$("cameraPreview").style.display="block";
+  cameraTrack=cameraStream.getVideoTracks()[0];
+  try{imageCapture=("ImageCapture" in window&&typeof ImageCapture==="function")?new ImageCapture(cameraTrack):null;}catch(e){imageCapture=null;console.warn("ImageCapture indisponível; usando preview:",e)}
+  const capabilitiesText=await inspectCameraCapabilities();
+  $("startCamera").disabled=true;$("stopCamera").disabled=false;$("takePhoto").disabled=false;
+  const captureText=imageCapture?"Captura de foto pelo dispositivo disponível.":"API de foto dedicada indisponível; será usado um quadro do vídeo ao vivo.";
+  cameraStatus(`Câmera aberta. ${capabilitiesText} ${captureText}`);
+ }catch(e){cameraStatus(e.name==="NotAllowedError"?"Permissão da câmera negada. Libere a câmera nas configurações do navegador.":e.name==="NotFoundError"?"Nenhuma câmera foi encontrada.":"Não foi possível abrir a câmera: "+e.message);stopCamera()}
+}
+function stopCamera(){
+ if(cameraStream)cameraStream.getTracks().forEach(t=>t.stop());
+ cameraStream=null;cameraTrack=null;imageCapture=null;cameraCaps=null;
+ if($("cameraPreview")){$("cameraPreview").srcObject=null;$("cameraPreview").style.display="none"}
+ if($("startCamera"))$("startCamera").disabled=false;
+ if($("stopCamera"))$("stopCamera").disabled=true;
+ if($("takePhoto"))$("takePhoto").disabled=true;
+}
+async function takeAstronomyPhoto(){
+ if(!cameraStream){cameraStatus("Abra a câmera primeiro.");return}
+ if($("takePhoto").disabled)return;
+ $("takePhoto").disabled=true;
+ let manualStatus="";
+ try{manualStatus=await applyCameraSettings()}catch(e){manualStatus=`CONTROLES MANUAIS NÃO CONFIRMADOS: ${e.message} A foto será feita com os ajustes automáticos/atuais.`}
+ try{
+  let blob=null,captureNote="";
+  if(imageCapture&&typeof imageCapture.takePhoto==="function"){
+   try{blob=await imageCapture.takePhoto({fillLightMode:"off"});captureNote="Foto capturada pelo sensor com flash solicitado desligado."}
+   catch(e){captureNote=`A captura dedicada sem flash não foi aceita (${e.message}); foi usada uma captura do vídeo ao vivo, sem disparar flash.`}
+  }
+  if(!blob){
+   const video=$("cameraPreview"),canvas=$("photoCanvas");
+   if(!video.videoWidth){cameraStatus("A câmera ainda está iniciando. Tente novamente em alguns segundos.");return}
+   canvas.width=video.videoWidth;canvas.height=video.videoHeight;
+   canvas.getContext("2d").drawImage(video,0,0,canvas.width,canvas.height);
+   blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/jpeg",0.95));
+   if(!blob){cameraStatus("Não foi possível gerar a foto.");return}
+   captureNote="Foto obtida de um quadro do vídeo ao vivo; não equivale a uma captura fotográfica dedicada de longa exposição.";
+   if($("exposure").value!=="auto"||$("iso").value!=="auto")captureNote+=" A configuração do quadro pode seguir o vídeo, mas não comprova longa exposição fotográfica.";
+  }
+  if(lastPhotoUrl)URL.revokeObjectURL(lastPhotoUrl);
+  lastPhotoUrl=URL.createObjectURL(blob);
+  $("downloadPhoto").disabled=false;
+  $("downloadPhoto").onclick=()=>{const a=document.createElement("a");a.href=lastPhotoUrl;const mime=blob.type||"image/jpeg";const ext=mime.includes("png")?"png":mime.includes("webp")?"webp":"jpg";a.download=`view-sky-tonight-and-weather-${Date.now()}.${ext}`;a.click()};
+  cameraStatus(`${manualStatus} ${captureNote} Use “Salvar foto” para guardar o arquivo.`);
+ }catch(e){cameraStatus("Erro ao fotografar: "+e.message)}
+ finally{if(cameraStream)$("takePhoto").disabled=false}
+}
+$("startCamera").addEventListener("click",startCamera);
+$("stopCamera").addEventListener("click",()=>{stopCamera();cameraStatus("Câmera desligada.")});
+$("takePhoto").addEventListener("click",takeAstronomyPhoto);
+window.addEventListener("pagehide",stopCamera);
+
+setNow();updateAll();
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js").catch(err => console.warn("SW:", err));
+  });
+}
+</script>
+</body></html>
