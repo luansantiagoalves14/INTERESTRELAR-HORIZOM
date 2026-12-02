@@ -30,6 +30,11 @@ hr{border:0;border-top:1px solid var(--line);margin:13px 0}
 footer{text-align:center;color:var(--muted);font-size:.78rem;padding:10px}
 @media(max-width:520px){body{padding:10px}.card{padding:14px}.row{gap:6px}}
 @media(max-width:420px){.brand{flex-direction:column;gap:8px}.brand img{width:60px;height:60px}h1{font-size:1.28rem;letter-spacing:.035em}}
+.skyview-wrap{position:relative;background:radial-gradient(circle at 50% 45%,#172b4b 0,#091326 58%,#050a14 100%);border:1px solid #294365;border-radius:16px;overflow:hidden;margin-top:12px}
+#skyCanvas{display:block;width:100%;height:360px;touch-action:pan-y}
+.skyview-overlay{position:absolute;left:10px;right:10px;top:8px;display:flex;justify-content:space-between;gap:8px;pointer-events:none;font-size:.82rem;color:#d9eaff;text-shadow:0 1px 4px #000}
+.skyview-controls{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.skyview-controls button{margin-top:8px}
 </style>
 </head>
 <body>
@@ -50,7 +55,9 @@ footer{text-align:center;color:var(--muted);font-size:.78rem;padding:10px}
 </div>
 <div id="locStatus" class="status">Local inicial: Nova Iguaçu – RJ. Você pode editar as coordenadas.</div>
 <div class="grid" style="margin-top:12px">
-  <div><label for="dateTime">Data e hora para o mapa do céu (horário do aparelho)</label><input id="dateTime" type="datetime-local"></div>
+  <div><label for="dateTime">Data e hora do mapa do céu</label><input id="dateTime" type="datetime-local"></div>
+  <div class="row"><button id="timeNow" class="secondary" type="button">Voltar para agora</button></div>
+  <div id="timeStatus" class="status">O horário selecionado avança automaticamente.</div>
 </div>
 </section>
 
@@ -68,6 +75,24 @@ footer{text-align:center;color:var(--muted);font-size:.78rem;padding:10px}
 <div id="sky" class="status">Carregando posições…</div>
 <div id="moon" class="result"></div>
 <small>Altura acima do horizonte: 0° é o horizonte e 90° é o zênite. Objetos muito baixos sofrem mais com a atmosfera e obstáculos.</small>
+<div class="card" style="margin-top:14px">
+<h2>🧭 Sky View — mapa orientado pelo celular</h2>
+<p class="muted">Aponte o celular para o céu. O mapa tenta acompanhar a bússola e a inclinação do aparelho. A precisão depende dos sensores e da calibração do telefone.</p>
+<div class="skyview-wrap">
+  <canvas id="skyCanvas" width="900" height="560" aria-label="Mapa esquemático do céu"></canvas>
+  <div class="skyview-overlay"><span id="skyHeading">Direção: aguardando sensores</span><span id="skyPitch">Inclinação: —</span></div>
+</div>
+<div class="skyview-controls">
+  <button id="enableSensors" type="button">Ativar orientação</button>
+  <button id="centerSky" class="secondary" type="button">Centralizar mapa</button>
+  <button id="turnSkyLeft" class="secondary" type="button">← Girar para oeste</button>
+  <button id="turnSkyRight" class="secondary" type="button">Girar para leste →</button>
+  <button id="tiltSkyUp" class="secondary" type="button">↑ Elevar mapa</button>
+  <button id="tiltSkyDown" class="secondary" type="button">↓ Baixar mapa</button>
+</div>
+<div id="sensorStatus" class="status">Toque em “Ativar orientação” e permita o acesso aos sensores, se solicitado. Sem sensores, use os controles manuais.</div>
+<small>Mapa esquemático com planetas, Sol, Lua e estrelas brilhantes selecionadas. Não é um catálogo completo nem substitui um planetário de alta precisão.</small>
+</div>
 <div class="result" style="border-color:#9b5c37"><b style="color:var(--amber)">SEGURANÇA SOLAR:</b> nunca aponte o telescópio ou procure o Sol pela ocular sem filtro solar próprio, certificado e instalado na abertura frontal. Óculos escuros e filtros de ocular não protegem os olhos.</div>
 </section>
 
@@ -141,7 +166,7 @@ footer{text-align:center;color:var(--muted);font-size:.78rem;padding:10px}
 <small>O resultado real depende de céu, altura do objeto, adaptação visual, qualidade óptica e estabilidade da montagem. A classificação não garante que um alvo estará visível neste momento.</small>
 </section>
 
-<footer>View Sky Tonight and Weather · Revisão técnica completa 30/11/2026 · build 5<br>Clima: <a href="https://open-meteo.com/en/docs" target="_blank" rel="noopener">Open-Meteo</a> · Posições astronômicas: <a href="https://github.com/cosinekitty/astronomy" target="_blank" rel="noopener">Astronomy Engine 2.1.19</a></footer>
+<footer>View Sky Tonight and Weather · build 6<br>Clima: <a href="https://open-meteo.com/en/docs" target="_blank" rel="noopener">Open-Meteo</a> · Posições astronômicas: <a href="https://github.com/cosinekitty/astronomy" target="_blank" rel="noopener">Astronomy Engine 2.1.19</a></footer>
 <script src="https://cdn.jsdelivr.net/npm/astronomy-engine@2.1.19/astronomy.browser.min.js" crossorigin="anonymous"></script>
 <script>
 const $=id=>document.getElementById(id);
@@ -283,6 +308,127 @@ function targetList(){
  ];
  $("targets").innerHTML=targets.map(t=>`<div class="item"><span><b>${t[0]}</b><br><small>${t[2]}</small></span><span class="pill">${t[1]}</span></div>`).join("");
 }
+
+// Relógio simulado: o instante escolhido continua avançando sem exigir alteração manual.
+let clockBase = new Date();
+let clockStartedAt = Date.now();
+let lastClockMinute = -1;
+function toLocalInputValue(date){
+ const shifted = new Date(date.getTime() - date.getTimezoneOffset()*60000);
+ return shifted.toISOString().slice(0,16);
+}
+function syncClockInput(date){ $("dateTime").value = toLocalInputValue(date); }
+function resetClock(date=new Date(), live=false){
+ clockBase = new Date(date.getTime());
+ clockStartedAt = Date.now();
+ syncClockInput(clockBase);
+ $("timeStatus").textContent = live
+  ? "Horário atual, avançando automaticamente."
+  : "Simulação temporal avançando automaticamente a partir do instante escolhido.";
+ sky();
+}
+$("dateTime").addEventListener("change",()=>{
+ const chosen = new Date($("dateTime").value);
+ if(!Number.isNaN(chosen.getTime())) resetClock(chosen,false);
+});
+$("timeNow").addEventListener("click",()=>resetClock(new Date(),true));
+setInterval(()=>{
+ const now = new Date(clockBase.getTime() + (Date.now()-clockStartedAt));
+ const minute = Math.floor(now.getTime()/60000);
+ if(minute !== lastClockMinute){ lastClockMinute=minute; syncClockInput(now); sky(); }
+},1000);
+
+// Sky View: projeção esquemática de estrelas e corpos do Sistema Solar.
+const brightStars = [
+ ["Sirius",6.7525,-16.716],["Canopus",6.3992,-52.6957],["Arcturus",14.261,19.1825],
+ ["Vega",18.6156,38.7837],["Capella",5.2782,45.998],["Rigel",5.2423,-8.2016],
+ ["Procyon",7.655,-5.225],["Betelgeuse",5.9195,7.4071],["Achernar",1.6286,-57.2367],
+ ["Hadar",14.0637,-60.373],["Altair",19.8464,8.8683],["Acrux",12.4433,-63.099],
+ ["Aldebaran",4.5987,16.5093],["Spica",13.4199,-11.1614],["Antares",16.4901,-26.432],
+ ["Pollux",7.7553,28.0262],["Fomalhaut",22.9608,-29.6222],["Deneb",20.6905,45.2803],
+ ["Regulus",10.1395,11.9672],["Shaula",17.5601,-37.1038],["Castor",7.5767,31.8883],
+ ["Gacrux",12.5194,-57.1132],["Bellatrix",5.4189,6.3497],["Alnilam",5.6036,-1.2019],
+ ["Alnitak",5.6793,-1.9426],["Mintaka",5.5334,-0.2991],["Saiph",5.7959,-9.6696],
+ ["Mimosa",12.7953,-59.6888],["Delta Crucis",12.2524,-58.7489]
+];
+let sensorHeading = null, sensorPitch = 35;
+function norm360(v){return ((v%360)+360)%360}
+function clamp(v,a,b){return Math.max(a,Math.min(b,v))}
+function orientationHandler(e){
+ let heading=null;
+ if(Number.isFinite(e.webkitCompassHeading)) heading=norm360(e.webkitCompassHeading);
+ else if(e.absolute===true && Number.isFinite(e.alpha)) heading=norm360(360-e.alpha+(screen.orientation?.angle||0));
+ if(heading!==null) sensorHeading=heading;
+ if(Number.isFinite(e.beta)) sensorPitch=clamp(90-e.beta,-90,90);
+ $("skyHeading").textContent=sensorHeading===null?"Direção: sensor sem leitura":`Direção: ${sensorHeading.toFixed(0)}°`;
+ $("skyPitch").textContent=`Inclinação: ${sensorPitch.toFixed(0)}°`;
+}
+async function enableSkySensors(){
+ try{
+  if(typeof DeviceOrientationEvent==="undefined") throw new Error("Este navegador não disponibiliza sensores de orientação.");
+  if(typeof DeviceOrientationEvent.requestPermission==="function"){
+   const permission=await DeviceOrientationEvent.requestPermission();
+   if(permission!=="granted") throw new Error("Permissão de orientação não concedida.");
+  }
+  window.addEventListener("deviceorientation",orientationHandler,true);
+  $("sensorStatus").textContent="Sensores ativados. Mova o celular lentamente para orientar o mapa.";
+ }catch(e){
+  $("sensorStatus").textContent=`Não foi possível ativar a orientação: ${e.message} Use os controles manuais ou confira as permissões do navegador.`;
+ }
+}
+function drawSkyView(){
+ const canvas=$("skyCanvas"); if(!canvas) return;
+ const rect=canvas.getBoundingClientRect(), dpr=Math.min(window.devicePixelRatio||1,2);
+ const width=Math.max(320,Math.round(rect.width*dpr)), height=Math.round(360*dpr);
+ if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;}
+ const ctx=canvas.getContext("2d"),w=canvas.width,h=canvas.height,cx=w/2,cy=h/2;
+ ctx.clearRect(0,0,w,h);
+ const gradient=ctx.createRadialGradient(cx,cy,20,cx,cy,w*.65);
+ gradient.addColorStop(0,"#172b4b");gradient.addColorStop(1,"#050a14");
+ ctx.fillStyle=gradient;ctx.fillRect(0,0,w,h);
+ const heading=sensorHeading??0,pitch=sensorPitch,fovX=100,fovY=68;
+ ctx.strokeStyle="rgba(139,190,235,.22)";ctx.lineWidth=1*dpr;
+ for(let r=1;r<=3;r++){ctx.beginPath();ctx.ellipse(cx,cy,w*r/8,h*r/8,0,0,Math.PI*2);ctx.stroke();}
+ ctx.font=`bold ${22*dpr}px system-ui`;ctx.fillStyle="#9fc7ef";ctx.textAlign="center";
+ ["N","L","S","O"].forEach((label,i)=>{
+  const a=(i*90-heading)*Math.PI/180;
+  ctx.fillText(label,cx+Math.sin(a)*w*.43,cy-Math.cos(a)*h*.43);
+ });
+ const lat=safeNum("lat",-90,90),lon=safeNum("lon",-180,180),date=selectedDate();
+ if(lat!==null&&lon!==null&&window.Astronomy){
+  const obs=new Astronomy.Observer(lat,lon,0);
+  const plot=(name,alt,az,color,radius,label=true)=>{
+   const da=((az-heading+540)%360)-180,dp=alt-pitch;
+   if(Math.abs(da)>fovX/2||Math.abs(dp)>fovY/2)return;
+   const x=cx+(da/(fovX/2))*(w/2),y=cy-(dp/(fovY/2))*(h/2);
+   ctx.beginPath();ctx.arc(x,y,radius*dpr,0,Math.PI*2);
+   ctx.fillStyle=color;ctx.shadowColor=color;ctx.shadowBlur=12*dpr;ctx.fill();ctx.shadowBlur=0;
+   if(label){ctx.font=`${13*dpr}px system-ui`;ctx.textAlign="left";ctx.fillStyle="#edf5ff";ctx.fillText(name,x+radius*dpr+5*dpr,y+5*dpr);}
+  };
+  for(const [name,ra,dec] of brightStars){
+   try{const hor=Astronomy.Horizon(date,obs,ra,dec,"normal");if(hor.altitude>0)plot(name,hor.altitude,hor.azimuth,"#dbe8ff",2.5,false);}catch(e){}
+  }
+  for(const [name,body] of bodies){
+   try{
+    const eq=Astronomy.Equator(body,date,obs,true,true),hor=Astronomy.Horizon(date,obs,eq.ra,eq.dec,"normal");
+    if(hor.altitude>0)plot(name,hor.altitude,hor.azimuth,body==="Sun"?"#ffb65c":body==="Moon"?"#f5f0d4":"#69e0df",body==="Sun"||body==="Moon"?7:5,true);
+   }catch(e){}
+  }
+ }
+ ctx.strokeStyle="rgba(105,224,223,.9)";ctx.lineWidth=2*dpr;
+ ctx.beginPath();ctx.arc(cx,cy,14*dpr,0,Math.PI*2);ctx.stroke();
+ ctx.beginPath();ctx.moveTo(cx-22*dpr,cy);ctx.lineTo(cx+22*dpr,cy);ctx.moveTo(cx,cy-22*dpr);ctx.lineTo(cx,cy+22*dpr);ctx.stroke();
+ if(sensorHeading===null){ctx.fillStyle="rgba(255,255,255,.75)";ctx.font=`${14*dpr}px system-ui`;ctx.textAlign="center";ctx.fillText("Ative a orientação ou use os controles",cx,h-18*dpr);}
+}
+$("enableSensors").addEventListener("click",enableSkySensors);
+$("centerSky").addEventListener("click",()=>{sensorPitch=35;sensorHeading=0;$("sensorStatus").textContent="Mapa centralizado para o norte. Use os controles para explorar.";drawSkyView();});
+$("turnSkyLeft").addEventListener("click",()=>{sensorHeading=norm360((sensorHeading??0)-10);drawSkyView();});
+$("turnSkyRight").addEventListener("click",()=>{sensorHeading=norm360((sensorHeading??0)+10);drawSkyView();});
+$("tiltSkyUp").addEventListener("click",()=>{sensorPitch=clamp(sensorPitch+8,-90,90);drawSkyView();});
+$("tiltSkyDown").addEventListener("click",()=>{sensorPitch=clamp(sensorPitch-8,-90,90);drawSkyView();});
+window.addEventListener("resize",drawSkyView);
+setInterval(drawSkyView,1500);
+
 function updateAll(){sky();weather();optics();targetList()}
 $("geo").onclick=()=>{if(!navigator.geolocation){$("locStatus").textContent="Geolocalização não disponível neste navegador.";return}$("locStatus").textContent="Solicitando permissão de localização…";navigator.geolocation.getCurrentPosition(p=>{$("lat").value=p.coords.latitude.toFixed(4);$("lon").value=p.coords.longitude.toFixed(4);$("locStatus").textContent="Coordenadas do aparelho atualizadas.";updateAll()},()=>{$("locStatus").textContent="Permissão negada ou localização indisponível. Você pode inserir as coordenadas manualmente."},{enableHighAccuracy:true,timeout:12000})};
 $("refresh").onclick=updateAll;$("calc").onclick=optics;$("bortle").onchange=targetList;
@@ -417,7 +563,7 @@ $("stopCamera").addEventListener("click",()=>{stopCamera();cameraStatus("Câmera
 $("takePhoto").addEventListener("click",takeAstronomyPhoto);
 window.addEventListener("pagehide",stopCamera);
 
-setNow();updateAll();
+resetClock(new Date(),true);updateAll();drawSkyView();
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
     navigator.serviceWorker.register("./sw.js").catch(err => console.warn("SW:", err));
