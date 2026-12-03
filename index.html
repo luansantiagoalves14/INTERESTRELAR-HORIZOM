@@ -1,17 +1,17 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#080d1b">
-<meta name="description" content="Observatório pessoal: céu, clima e telescópio 70/400.">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="View Sky Tonight and Weather">
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icon-192.png" type="image/png">
-<link rel="apple-touch-icon" href="icon-192.png">
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1" name="viewport"/>
+<meta content="#080d1b" name="theme-color"/>
+<meta content="Observatório pessoal: céu, clima e telescópio 70/400." name="description"/>
+<meta content="yes" name="mobile-web-app-capable"/>
+<meta content="yes" name="apple-mobile-web-app-capable"/>
+<meta content="black-translucent" name="apple-mobile-web-app-status-bar-style"/>
+<meta content="View Sky Tonight and Weather" name="apple-mobile-web-app-title"/>
+<link href="manifest.webmanifest" rel="manifest"/>
+<link href="icon-192.png" rel="icon" type="image/png"/>
+<link href="icon-192.png" rel="apple-touch-icon"/>
 <title>View Sky Tonight and Weather</title>
 <style>
 :root{--bg:#080d1b;--panel:#111a2e;--panel2:#0c1426;--line:#243553;--text:#eaf1ff;--muted:#9aaccb;--blue:#72b7ff;--cyan:#69e0df;--green:#62d6a0;--amber:#ffc66d;--red:#ff8585}
@@ -35,142 +35,185 @@ footer{text-align:center;color:var(--muted);font-size:.78rem;padding:10px}
 .skyview-overlay{position:absolute;left:10px;right:10px;top:8px;display:flex;justify-content:space-between;gap:8px;pointer-events:none;font-size:.82rem;color:#d9eaff;text-shadow:0 1px 4px #000}
 .skyview-controls{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .skyview-controls button{margin-top:8px}
+
+/* Build 7: navegação por áreas */
+.app-nav{
+  display:flex;gap:7px;overflow-x:auto;padding:8px;margin:0 0 14px;
+  background:#0b1425;border:1px solid var(--line);border-radius:14px;
+  position:sticky;top:6px;z-index:20;scrollbar-width:thin;
+}
+.nav-tab{
+  flex:0 0 auto;width:auto;min-width:max-content;margin:0;padding:10px 13px;
+  border:1px solid transparent;background:transparent;color:var(--muted);
+  border-radius:10px;font-size:.88rem;font-weight:650;
+}
+.nav-tab.active{background:#1c4268;border-color:#477cae;color:#fff}
+.nav-tab:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+.app-page{display:none;min-height:45vh}
+.app-page.active{display:block}
+.home-card{margin-top:2px}
+.home-grid{margin-top:12px}
+@media(max-width:520px){
+  .app-nav{margin-left:-2px;margin-right:-2px;padding:6px;gap:4px}
+  .nav-tab{padding:9px 11px;font-size:.82rem}
+}
 </style>
 </head>
 <body>
 <header>
-  <div class="brand"><img src="icon-192.png" alt="Saturno fotografado pelo telescópio"><h1>VIEW SKY TONIGHT AND WEATHER</h1></div>
-  <p class="sub">Seu observatório pessoal • Céu, clima e telescópio 70/400</p>
-</header>
-
-<section class="card">
-<h2>📍 Localização e horário</h2>
-<div class="row">
-  <div><label for="lat">Latitude</label><input id="lat" type="number" step="0.0001" value="-22.7590"></div>
-  <div><label for="lon">Longitude</label><input id="lon" type="number" step="0.0001" value="-43.4510"></div>
+<div class="brand"><img alt="Saturno fotografado pelo telescópio" src="icon-192.png"/><h1>VIEW SKY TONIGHT AND WEATHER</h1></div>
+<p class="sub">Seu observatório pessoal • Céu, clima e telescópio 70/400</p>
+</header><nav aria-label="Navegação principal" class="app-nav" id="mainNav"><button aria-controls="page-home" aria-current="page" class="nav-tab active" data-page="home" type="button">⌂ Início</button><button aria-controls="page-weather" aria-current="false" class="nav-tab" data-page="weather" type="button">☁ Clima</button><button aria-controls="page-astronomy" aria-current="false" class="nav-tab" data-page="astronomy" type="button">✦ Astronomia</button><button aria-controls="page-camera" aria-current="false" class="nav-tab" data-page="camera" type="button">▣ Câmera</button><button aria-controls="page-telescope" aria-current="false" class="nav-tab" data-page="telescope" type="button">⌕ Telescópio</button><button aria-controls="page-settings" aria-current="false" class="nav-tab" data-page="settings" type="button">⚙ Ajustes</button></nav><main id="appPages"><section aria-label="Início" class="app-page active" id="page-home"><section class="card home-card">
+<h2>🌠 Seu observatório</h2>
+<p class="muted">Acompanhe o céu, consulte as condições meteorológicas e configure seu telescópio em um só lugar.</p>
+<div class="grid home-grid">
+<div class="metric"><strong>70/400</strong><span>Perfil inicial do telescópio</span></div>
+<div class="metric"><strong>Ao vivo</strong><span>Horário do mapa do céu</span></div>
 </div>
-<div class="row">
-  <button id="geo">Usar localização do aparelho</button>
-  <button id="refresh" class="secondary">Atualizar céu e clima</button>
-</div>
-<div id="locStatus" class="status">Local inicial: Nova Iguaçu – RJ. Você pode editar as coordenadas.</div>
-<div class="grid" style="margin-top:12px">
-  <div><label for="dateTime">Data e hora do mapa do céu</label><input id="dateTime" type="datetime-local"></div>
-  <div class="row"><button id="timeNow" class="secondary" type="button">Voltar para agora</button></div>
-  <div id="timeStatus" class="status">O horário selecionado avança automaticamente.</div>
-</div>
-</section>
-
-<section class="card">
+<p class="status">Escolha uma área na navegação para começar.</p>
+</section></section><section aria-label="Clima" class="app-page" id="page-weather"><section class="card">
 <h2>☁️ Condições para observação</h2>
-<div id="weather" class="status">Carregando previsão…</div>
+<div class="status" id="weather">Carregando previsão…</div>
 <div id="hourly"></div>
-<div id="weatherScore" class="result">Calculando condições…</div>
+<div class="result" id="weatherScore">Calculando condições…</div>
 <small>A previsão noturna considera nebulosidade, precipitação, vento/rajadas, umidade, ponto de orvalho e visibilidade. O índice é heurístico, não uma previsão científica de seeing ou qualidade total do céu.</small>
-<small>Dados meteorológicos por <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> (CC BY 4.0; o indicador é um cálculo derivado deste aplicativo). <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">Licença dos dados</a>.</small>
-</section>
-
-<section class="card">
+<small>Dados meteorológicos por <a href="https://open-meteo.com/" rel="noopener" target="_blank">Open-Meteo</a> (CC BY 4.0; o indicador é um cálculo derivado deste aplicativo). <a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener" target="_blank">Licença dos dados</a>.</small>
+</section></section><section aria-label="Astronomia" class="app-page" id="page-astronomy"><section class="card">
 <h2>🌌 Céu no horário selecionado</h2>
-<div id="sky" class="status">Carregando posições…</div>
-<div id="moon" class="result"></div>
+<div class="status" id="sky">Carregando posições…</div>
+<div class="result" id="moon"></div>
 <small>Altura acima do horizonte: 0° é o horizonte e 90° é o zênite. Objetos muito baixos sofrem mais com a atmosfera e obstáculos.</small>
 <div class="card" style="margin-top:14px">
 <h2>🧭 Sky View — mapa orientado pelo celular</h2>
 <p class="muted">Aponte o celular para o céu. O mapa tenta acompanhar a bússola e a inclinação do aparelho. A precisão depende dos sensores e da calibração do telefone.</p>
 <div class="skyview-wrap">
-  <canvas id="skyCanvas" width="900" height="560" aria-label="Mapa esquemático do céu"></canvas>
-  <div class="skyview-overlay"><span id="skyHeading">Direção: aguardando sensores</span><span id="skyPitch">Inclinação: —</span></div>
+<canvas aria-label="Mapa esquemático do céu" height="560" id="skyCanvas" width="900"></canvas>
+<div class="skyview-overlay"><span id="skyHeading">Direção: aguardando sensores</span><span id="skyPitch">Inclinação: —</span></div>
 </div>
 <div class="skyview-controls">
-  <button id="enableSensors" type="button">Ativar modo sensor</button>
-  <button id="manualSky" class="secondary" type="button">Usar modo manual</button>
-  <button id="centerSky" class="secondary" type="button">Centralizar mapa</button>
-  <button id="turnSkyLeft" class="secondary" type="button">← Girar para oeste</button>
-  <button id="turnSkyRight" class="secondary" type="button">Girar para leste →</button>
-  <button id="tiltSkyUp" class="secondary" type="button">↑ Elevar mapa</button>
-  <button id="tiltSkyDown" class="secondary" type="button">↓ Baixar mapa</button>
+<button id="enableSensors" type="button">Ativar modo sensor</button>
+<button class="secondary" id="manualSky" type="button">Usar modo manual</button>
+<button class="secondary" id="centerSky" type="button">Centralizar mapa</button>
+<button class="secondary" id="turnSkyLeft" type="button">← Girar para oeste</button>
+<button class="secondary" id="turnSkyRight" type="button">Girar para leste →</button>
+<button class="secondary" id="tiltSkyUp" type="button">↑ Elevar mapa</button>
+<button class="secondary" id="tiltSkyDown" type="button">↓ Baixar mapa</button>
 </div>
-<div id="sensorStatus" class="status">Toque em “Ativar orientação” e permita o acesso aos sensores, se solicitado. Sem sensores, use os controles manuais.</div>
+<div class="status" id="sensorStatus">Toque em “Ativar orientação” e permita o acesso aos sensores, se solicitado. Sem sensores, use os controles manuais.</div>
 <small>Mapa esquemático com planetas, Sol, Lua e estrelas brilhantes selecionadas. Não é um catálogo completo nem substitui um planetário de alta precisão.</small>
 </div>
 <div class="result" style="border-color:#9b5c37"><b style="color:var(--amber)">SEGURANÇA SOLAR:</b> nunca aponte o telescópio ou procure o Sol pela ocular sem filtro solar próprio, certificado e instalado na abertura frontal. Óculos escuros e filtros de ocular não protegem os olhos.</div>
-</section>
-
-<section class="card">
-<h2>🔭 Configuração do telescópio</h2>
-<div class="grid">
-<div><label for="aperture">Abertura (mm)</label><input id="aperture" type="number" min="20" max="500" value="70"></div>
-<div><label for="focal">Distância focal (mm)</label><input id="focal" type="number" min="100" max="5000" value="400"></div>
-<div><label for="eyepieces">Oculares (mm, separadas por vírgula)</label><input id="eyepieces" value="20, 4"></div>
-<div><label for="bortle">Escala Bortle estimada</label><select id="bortle"><option value="1">1 – Céu excepcionalmente escuro</option><option value="2">2 – Céu realmente escuro</option><option value="3">3 – Céu rural</option><option value="4">4 – Transição rural/suburbana</option><option value="5" selected>5 – Suburbano</option><option value="6">6 – Suburbano brilhante</option><option value="7">7 – Transição urbano</option><option value="8">8 – Urbano</option><option value="9">9 – Centro urbano</option></select></div>
-</div>
-<button id="calc">Calcular desempenho óptico</button>
-<div id="optics" class="result"></div>
-</section>
-
-
-<section class="card" id="cameraCard">
+</section></section><section aria-label="Câmera" class="app-page" id="page-camera"><section class="card" id="cameraCard">
 <h2>📷 Câmera astronômica</h2>
 <p class="muted">Use a câmera do celular para fotografar o céu. Os controles manuais aparecem somente quando o Android e o navegador disponibilizam suporte.</p>
 <div class="grid">
-  <div>
-    <label for="cameraFacing">Câmera</label>
-    <select id="cameraFacing"><option value="environment">Traseira</option><option value="user">Frontal</option></select>
-  </div>
-  <div>
-    <label for="exposure">Tempo de exposição</label>
-    <select id="exposure">
-      <option value="auto">Automático</option>
-      <option value="0.001">1/1000 s</option>
-      <option value="0.004">1/250 s</option>
-      <option value="0.01">1/100 s</option>
-      <option value="0.033">1/30 s</option>
-      <option value="0.1">1/10 s</option>
-      <option value="0.25">1/4 s</option>
-      <option value="0.5">1/2 s</option>
-      <option value="1">1 s</option>
-      <option value="2">2 s</option>
-      <option value="4">4 s</option>
-      <option value="8">8 s</option>
-      <option value="15">15 s</option>
-      <option value="30">30 s</option>
-    </select>
-  </div>
-  <div>
-    <label for="iso">ISO</label>
-    <select id="iso">
-      <option value="auto">Automático</option>
-      <option value="100">100</option><option value="200">200</option>
-      <option value="400">400</option><option value="800">800</option>
-      <option value="1600">1600</option><option value="3200">3200</option>
-    </select>
-  </div>
+<div>
+<label for="cameraFacing">Câmera</label>
+<select id="cameraFacing"><option value="environment">Traseira</option><option value="user">Frontal</option></select>
+</div>
+<div>
+<label for="exposure">Tempo de exposição</label>
+<select id="exposure">
+<option value="auto">Automático</option>
+<option value="0.001">1/1000 s</option>
+<option value="0.004">1/250 s</option>
+<option value="0.01">1/100 s</option>
+<option value="0.033">1/30 s</option>
+<option value="0.1">1/10 s</option>
+<option value="0.25">1/4 s</option>
+<option value="0.5">1/2 s</option>
+<option value="1">1 s</option>
+<option value="2">2 s</option>
+<option value="4">4 s</option>
+<option value="8">8 s</option>
+<option value="15">15 s</option>
+<option value="30">30 s</option>
+</select>
+</div>
+<div>
+<label for="iso">ISO</label>
+<select id="iso">
+<option value="auto">Automático</option>
+<option value="100">100</option><option value="200">200</option>
+<option value="400">400</option><option value="800">800</option>
+<option value="1600">1600</option><option value="3200">3200</option>
+</select>
+</div>
 </div>
 <div class="row">
-  <button id="startCamera">Abrir câmera</button>
-  <button id="stopCamera" class="secondary" disabled>Fechar câmera</button>
+<button id="startCamera">Abrir câmera</button>
+<button class="secondary" disabled="" id="stopCamera">Fechar câmera</button>
 </div>
-<video id="cameraPreview" autoplay playsinline muted style="display:none;width:100%;max-height:420px;object-fit:contain;background:#000;border-radius:12px;margin-top:12px"></video>
+<video autoplay="" id="cameraPreview" muted="" playsinline="" style="display:none;width:100%;max-height:420px;object-fit:contain;background:#000;border-radius:12px;margin-top:12px"></video>
 <div class="row">
-  <button id="takePhoto" disabled>Fotografar</button>
-  <button id="downloadPhoto" class="secondary" disabled>Salvar foto</button>
+<button disabled="" id="takePhoto">Fotografar</button>
+<button class="secondary" disabled="" id="downloadPhoto">Salvar foto</button>
 </div>
-<div id="cameraStatus" class="result" aria-live="polite">Câmera desligada.</div>
+<div aria-live="polite" class="result" id="cameraStatus">Câmera desligada.</div>
 <canvas id="photoCanvas" style="display:none"></canvas>
 <small>Limitação importante: o navegador pode não permitir exposições longas. Os valores do seletor são pedidos ao hardware, não garantias. Se o aparelho não aceitar, a captura será feita no modo automático ou o app informará a limitação. Para astrofotografia, o suporte a exposição manual depende do sensor, Android e navegador.</small>
-</section>
-
-<section class="card">
+</section></section><section aria-label="Telescópio" class="app-page" id="page-telescope"><section class="card">
+<h2>🔭 Configuração do telescópio</h2>
+<div class="grid">
+<div><label for="aperture">Abertura (mm)</label><input id="aperture" max="500" min="20" type="number" value="70"/></div>
+<div><label for="focal">Distância focal (mm)</label><input id="focal" max="5000" min="100" type="number" value="400"/></div>
+<div><label for="eyepieces">Oculares (mm, separadas por vírgula)</label><input id="eyepieces" value="20, 4"/></div>
+<div><label for="bortle">Escala Bortle estimada</label><select id="bortle"><option value="1">1 – Céu excepcionalmente escuro</option><option value="2">2 – Céu realmente escuro</option><option value="3">3 – Céu rural</option><option value="4">4 – Transição rural/suburbana</option><option selected="" value="5">5 – Suburbano</option><option value="6">6 – Suburbano brilhante</option><option value="7">7 – Transição urbano</option><option value="8">8 – Urbano</option><option value="9">9 – Centro urbano</option></select></div>
+</div>
+<button id="calc">Calcular desempenho óptico</button>
+<div class="result" id="optics"></div>
+</section><section class="card">
 <h2>🎯 Alvos para o seu 70/400</h2>
 <div id="targets"></div>
 <small>O resultado real depende de céu, altura do objeto, adaptação visual, qualidade óptica e estabilidade da montagem. A classificação não garante que um alvo estará visível neste momento.</small>
-</section>
+</section></section><section aria-label="Configurações" class="app-page" id="page-settings"><section class="card">
+<h2>📍 Localização e horário</h2>
+<div class="row">
+<div><label for="lat">Latitude</label><input id="lat" step="0.0001" type="number" value="-22.7590"/></div>
+<div><label for="lon">Longitude</label><input id="lon" step="0.0001" type="number" value="-43.4510"/></div>
+</div>
+<div class="row">
+<button id="geo">Usar localização do aparelho</button>
+<button class="secondary" id="refresh">Atualizar céu e clima</button>
+</div>
+<div class="status" id="locStatus">Local inicial: Nova Iguaçu – RJ. Você pode editar as coordenadas.</div>
+<div class="grid" style="margin-top:12px">
+<div><label for="dateTime">Data e hora do mapa do céu</label><input id="dateTime" type="datetime-local"/></div>
+<div class="row"><button class="secondary" id="timeNow" type="button">Voltar para agora</button></div>
+<div class="status" id="timeStatus">O horário selecionado avança automaticamente.</div>
+</div>
+</section></section></main>
 
-<footer>View Sky Tonight and Weather · build 6.1 (Sky View corrigido)<br>Clima: <a href="https://open-meteo.com/en/docs" target="_blank" rel="noopener">Open-Meteo</a> · Posições astronômicas: <a href="https://github.com/cosinekitty/astronomy" target="_blank" rel="noopener">Astronomy Engine 2.1.19</a></footer>
-<script src="https://cdn.jsdelivr.net/npm/astronomy-engine@2.1.19/astronomy.browser.min.js" crossorigin="anonymous"></script>
+
+
+
+
+
+<footer>View Sky Tonight and Weather · build 7 (navegação por áreas)<br/>Clima: <a href="https://open-meteo.com/en/docs" rel="noopener" target="_blank">Open-Meteo</a> · Posições astronômicas: <a href="https://github.com/cosinekitty/astronomy" rel="noopener" target="_blank">Astronomy Engine 2.1.19</a></footer>
+<script crossorigin="anonymous" src="https://cdn.jsdelivr.net/npm/astronomy-engine@2.1.19/astronomy.browser.min.js"></script>
 <script>
 const $=id=>document.getElementById(id);
+
+// Build 7: navegação interna entre as áreas do observatório.
+function showAppPage(pageName){
+ const validPages=["home","weather","astronomy","camera","telescope","settings"];
+ const name=validPages.includes(pageName)?pageName:"home";
+ document.querySelectorAll(".app-page").forEach(page=>{
+  page.classList.toggle("active",page.id===`page-${name}`);
+ });
+ document.querySelectorAll(".nav-tab").forEach(tab=>{
+  const active=tab.dataset.page===name;
+  tab.classList.toggle("active",active);
+  tab.setAttribute("aria-current",active?"page":"false");
+ });
+ if(name==="astronomy"){
+  requestAnimationFrame(()=>{drawSkyView();sky();});
+ }
+}
+document.querySelectorAll(".nav-tab").forEach(tab=>{
+ tab.addEventListener("click",()=>showAppPage(tab.dataset.page));
+});
+
 const bodies=[["Sol","Sun"],["Lua","Moon"],["Mercúrio","Mercury"],["Vênus","Venus"],["Marte","Mars"],["Júpiter","Jupiter"],["Saturno","Saturn"],["Urano","Uranus"],["Netuno","Neptune"]];
 const directions=["N","NE","L","SE","S","SO","O","NO"];
 function direction(az){return directions[Math.round(az/45)%8]}
