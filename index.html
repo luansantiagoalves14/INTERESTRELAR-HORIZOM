@@ -83,7 +83,8 @@ footer{text-align:center;color:var(--muted);font-size:.78rem;padding:10px}
   <div class="skyview-overlay"><span id="skyHeading">Direção: aguardando sensores</span><span id="skyPitch">Inclinação: —</span></div>
 </div>
 <div class="skyview-controls">
-  <button id="enableSensors" type="button">Ativar orientação</button>
+  <button id="enableSensors" type="button">Ativar modo sensor</button>
+  <button id="manualSky" class="secondary" type="button">Usar modo manual</button>
   <button id="centerSky" class="secondary" type="button">Centralizar mapa</button>
   <button id="turnSkyLeft" class="secondary" type="button">← Girar para oeste</button>
   <button id="turnSkyRight" class="secondary" type="button">Girar para leste →</button>
@@ -166,7 +167,7 @@ footer{text-align:center;color:var(--muted);font-size:.78rem;padding:10px}
 <small>O resultado real depende de céu, altura do objeto, adaptação visual, qualidade óptica e estabilidade da montagem. A classificação não garante que um alvo estará visível neste momento.</small>
 </section>
 
-<footer>View Sky Tonight and Weather · build 6<br>Clima: <a href="https://open-meteo.com/en/docs" target="_blank" rel="noopener">Open-Meteo</a> · Posições astronômicas: <a href="https://github.com/cosinekitty/astronomy" target="_blank" rel="noopener">Astronomy Engine 2.1.19</a></footer>
+<footer>View Sky Tonight and Weather · build 6.1 (Sky View corrigido)<br>Clima: <a href="https://open-meteo.com/en/docs" target="_blank" rel="noopener">Open-Meteo</a> · Posições astronômicas: <a href="https://github.com/cosinekitty/astronomy" target="_blank" rel="noopener">Astronomy Engine 2.1.19</a></footer>
 <script src="https://cdn.jsdelivr.net/npm/astronomy-engine@2.1.19/astronomy.browser.min.js" crossorigin="anonymous"></script>
 <script>
 const $=id=>document.getElementById(id);
@@ -351,17 +352,27 @@ const brightStars = [
  ["Alnitak",5.6793,-1.9426],["Mintaka",5.5334,-0.2991],["Saiph",5.7959,-9.6696],
  ["Mimosa",12.7953,-59.6888],["Delta Crucis",12.2524,-58.7489]
 ];
-let sensorHeading = null, sensorPitch = 35;
+// Sky View: modo manual independente dos sensores ou modo automático pelo aparelho.
+let sensorHeading = 0, sensorPitch = 35, skyMode = "manual";
 function norm360(v){return ((v%360)+360)%360}
 function clamp(v,a,b){return Math.max(a,Math.min(b,v))}
-function orientationHandler(e){
- let heading=null;
- if(Number.isFinite(e.webkitCompassHeading)) heading=norm360(e.webkitCompassHeading);
- else if(e.absolute===true && Number.isFinite(e.alpha)) heading=norm360(360-e.alpha+(screen.orientation?.angle||0));
- if(heading!==null) sensorHeading=heading;
- if(Number.isFinite(e.beta)) sensorPitch=clamp(90-e.beta,-90,90);
- $("skyHeading").textContent=sensorHeading===null?"Direção: sensor sem leitura":`Direção: ${sensorHeading.toFixed(0)}°`;
+function updateSkyModeLabel(){
+ $("skyHeading").textContent=skyMode==="manual"
+  ? `Modo manual · direção ${sensorHeading.toFixed(0)}°`
+  : `Direção: ${sensorHeading.toFixed(0)}°`;
  $("skyPitch").textContent=`Inclinação: ${sensorPitch.toFixed(0)}°`;
+}
+function orientationHandler(e){
+ if(skyMode!=="sensor") return;
+ let heading=null;
+ // Correção de 180°: no aparelho testado, os pontos cardeais estavam opostos.
+ if(Number.isFinite(e.webkitCompassHeading)) heading=norm360(e.webkitCompassHeading+180);
+ else if(e.absolute===true && Number.isFinite(e.alpha)) heading=norm360(360-e.alpha+(screen.orientation?.angle||0)+180);
+ if(heading!==null) sensorHeading=heading;
+ // Inverte o sinal da inclinação para corrigir cima/baixo no Sky View.
+ if(Number.isFinite(e.beta)) sensorPitch=clamp(e.beta-90,-90,90);
+ updateSkyModeLabel();
+ drawSkyView();
 }
 async function enableSkySensors(){
  try{
@@ -370,11 +381,22 @@ async function enableSkySensors(){
    const permission=await DeviceOrientationEvent.requestPermission();
    if(permission!=="granted") throw new Error("Permissão de orientação não concedida.");
   }
+  skyMode="sensor";
+  window.removeEventListener("deviceorientation",orientationHandler,true);
   window.addEventListener("deviceorientation",orientationHandler,true);
-  $("sensorStatus").textContent="Sensores ativados. Mova o celular lentamente para orientar o mapa.";
+  $("sensorStatus").textContent="Modo sensor ativado. A orientação foi corrigida em 180° e a inclinação foi invertida. Mova o celular lentamente.";
+  updateSkyModeLabel();
+  drawSkyView();
  }catch(e){
-  $("sensorStatus").textContent=`Não foi possível ativar a orientação: ${e.message} Use os controles manuais ou confira as permissões do navegador.`;
+  $("sensorStatus").textContent=`Não foi possível ativar a orientação: ${e.message} Use o modo manual ou confira as permissões do navegador.`;
  }
+}
+function enableManualSky(){
+ skyMode="manual";
+ window.removeEventListener("deviceorientation",orientationHandler,true);
+ $("sensorStatus").textContent="Modo manual ativado. Use os botões para girar e elevar/baixar o mapa; os sensores não alteram a visão.";
+ updateSkyModeLabel();
+ drawSkyView();
 }
 function drawSkyView(){
  const canvas=$("skyCanvas"); if(!canvas) return;
@@ -421,11 +443,12 @@ function drawSkyView(){
  if(sensorHeading===null){ctx.fillStyle="rgba(255,255,255,.75)";ctx.font=`${14*dpr}px system-ui`;ctx.textAlign="center";ctx.fillText("Ative a orientação ou use os controles",cx,h-18*dpr);}
 }
 $("enableSensors").addEventListener("click",enableSkySensors);
-$("centerSky").addEventListener("click",()=>{sensorPitch=35;sensorHeading=0;$("sensorStatus").textContent="Mapa centralizado para o norte. Use os controles para explorar.";drawSkyView();});
-$("turnSkyLeft").addEventListener("click",()=>{sensorHeading=norm360((sensorHeading??0)-10);drawSkyView();});
-$("turnSkyRight").addEventListener("click",()=>{sensorHeading=norm360((sensorHeading??0)+10);drawSkyView();});
-$("tiltSkyUp").addEventListener("click",()=>{sensorPitch=clamp(sensorPitch+8,-90,90);drawSkyView();});
-$("tiltSkyDown").addEventListener("click",()=>{sensorPitch=clamp(sensorPitch-8,-90,90);drawSkyView();});
+$("manualSky").addEventListener("click",enableManualSky);
+$("centerSky").addEventListener("click",()=>{enableManualSky();sensorPitch=35;sensorHeading=0;$("sensorStatus").textContent="Mapa centralizado para o norte no modo manual. Use os controles para explorar.";updateSkyModeLabel();drawSkyView();});
+$("turnSkyLeft").addEventListener("click",()=>{if(skyMode!=="manual")enableManualSky();sensorHeading=norm360(sensorHeading-10);updateSkyModeLabel();drawSkyView();});
+$("turnSkyRight").addEventListener("click",()=>{if(skyMode!=="manual")enableManualSky();sensorHeading=norm360(sensorHeading+10);updateSkyModeLabel();drawSkyView();});
+$("tiltSkyUp").addEventListener("click",()=>{if(skyMode!=="manual")enableManualSky();sensorPitch=clamp(sensorPitch+8,-90,90);updateSkyModeLabel();drawSkyView();});
+$("tiltSkyDown").addEventListener("click",()=>{if(skyMode!=="manual")enableManualSky();sensorPitch=clamp(sensorPitch-8,-90,90);updateSkyModeLabel();drawSkyView();});
 window.addEventListener("resize",drawSkyView);
 setInterval(drawSkyView,1500);
 
